@@ -1,4 +1,18 @@
 import type { ExpoConfig } from 'expo/config';
+import { withProjectBuildGradle, type ConfigPlugin } from 'expo/config-plugins';
+
+// 네이버 지도 SDK(com.naver.maps:map-sdk)는 네이버 자체 Maven 저장소에만 있는데,
+// @mj-studio/react-native-naver-map 플러그인이 이 저장소를 추가해주지 않아 prebuild 때 직접 넣는다.
+const withNaverMapMavenRepo: ConfigPlugin = (config) =>
+  withProjectBuildGradle(config, (c) => {
+    if (!c.modResults.contents.includes('repository.map.naver.com')) {
+      c.modResults.contents = c.modResults.contents.replace(
+        /allprojects\s*\{\s*repositories\s*\{/,
+        (m) => `${m}\n    maven { url 'https://repository.map.naver.com/archive/maven' }`,
+      );
+    }
+    return c;
+  });
 
 const NAVER_MAP_CLIENT_ID = process.env.NAVER_MAP_CLIENT_ID ?? '';
 // 구글이 공개한 샘플(테스트용) AdMob App ID. 본인 AdMob 계정을 만들기 전까지는 이걸로
@@ -63,4 +77,4 @@ const config: ExpoConfig = {
   ],
 };
 
-export default config;
+export default withNaverMapMavenRepo(config);

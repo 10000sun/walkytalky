@@ -41,7 +41,14 @@ cp .env.example .env   # 값을 채웁니다
 - **AdMob**: 출시 직전에만 필요. [AdMob](https://admob.google.com)에서 앱 ID(`ca-app-pub-...~...`)와 배너 광고 단위 ID(`ca-app-pub-.../...`) 발급
 
 ## 실행 방법 (Android)
-준비물: Node.js(LTS), Android Studio(Android SDK, 에뮬레이터 또는 USB 연결 기기)
+준비물: Node.js(LTS), Android Studio(Android SDK, 에뮬레이터 또는 USB 연결 기기), **JDK 17**
+
+> **Windows 주의**
+> - **프로젝트 경로에 한글 등 영문이 아닌 문자가 있으면 빌드가 실패합니다** (예: `E:\폴더\개발\walkytalky` ✗ → `E:\dev\walkytalky` ✓). Android 빌드 도구(AGP, CMake)가 이런 경로를 지원하지 않습니다.
+> - **JDK 17을 사용하세요.** Android Studio에 들어 있는 JDK(25 등 최신 버전)로 빌드하면 `expo-modules-core:configureCMakeDebug` 단계에서 `A restricted method in java.lang.System has been called` 오류로 실패합니다. PowerShell에서 빌드 전에 지정합니다:
+>   ```powershell
+>   $env:JAVA_HOME = "C:\Users\<사용자>\.jdks\ms-17.0.20.1"   # 설치된 JDK 17 경로
+>   ```
 
 ```bash
 npx expo prebuild --platform android   # android/ 폴더 생성 (.gitignore 대상)
