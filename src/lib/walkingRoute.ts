@@ -49,8 +49,8 @@ export interface RoundTripRoute {
   isFallback: boolean;
 }
 
-const KAKAO_WALKING_DIRECTIONS_URL = 'https://dapi.kakao.com/v2/routing/walk';
-
+// 응답 형식은 카카오 도보 길찾기 API(GET /v2/routing/walk) 그대로다.
+// 키를 앱에 넣지 않으려고 카카오를 직접 부르지 않고 중계 Lambda(server/kakao-walk-proxy)를 부른다.
 interface KakaoRoutingResponse {
   status: string;
   route?: {
@@ -77,7 +77,7 @@ interface KakaoWalkingLeg {
 async function fetchKakaoWalkingLeg(
   origin: Coordinate,
   destination: Coordinate,
-  restApiKey: string
+  apiUrl: string
 ): Promise<KakaoWalkingLeg> {
   const params = new URLSearchParams({
     start_x: String(origin.longitude),
@@ -86,14 +86,7 @@ async function fetchKakaoWalkingLeg(
     end_y: String(destination.latitude),
   });
 
-  const response = await fetch(
-    `${KAKAO_WALKING_DIRECTIONS_URL}?${params.toString()}`,
-    {
-      headers: {
-        Authorization: `KakaoAK ${restApiKey}`,
-      },
-    }
-  );
+  const response = await fetch(`${apiUrl}?${params.toString()}`);
 
   if (!response.ok) {
     throw new Error(`카카오 도보 경로 API 요청 실패: HTTP ${response.status}`);
@@ -147,13 +140,13 @@ function buildStraightLineRoundTrip(
 
 /**
  * 입력한 시간(분)에 맞는 왕복 산책 경로를 만든다.
- * 카카오 REST API 키가 있으면 실제 도보 경로(같은 길로 왕복)를 시도하고,
- * API 연동이 안 돼있거나 요청이 실패하면 직선 추정 경로로 대체한다.
+ * 도보 경로 API 주소가 있으면 실제 도보 경로(같은 길로 왕복)를 시도하고,
+ * 주소가 없거나 요청이 실패하면 직선 추정 경로로 대체한다.
  */
 export async function generateRoundTripRoute(
   start: Coordinate,
   minutes: number,
-  kakaoRestApiKey: string | undefined,
+  walkRouteApiUrl: string | undefined,
   bearingDegrees: number = 0
 ): Promise<RoundTripRoute> {
   const totalDistanceMeters = metersFromMinutes(minutes);
@@ -164,7 +157,7 @@ export async function generateRoundTripRoute(
     bearingDegrees
   );
 
-  if (!kakaoRestApiKey) {
+  if (!walkRouteApiUrl) {
     return buildStraightLineRoundTrip(start, minutes, bearingDegrees);
   }
 
@@ -172,7 +165,7 @@ export async function generateRoundTripRoute(
     const outboundLeg = await fetchKakaoWalkingLeg(
       start,
       targetPoint,
-      kakaoRestApiKey
+      walkRouteApiUrl
     );
     const returnPath = [...outboundLeg.path].reverse().slice(1);
 

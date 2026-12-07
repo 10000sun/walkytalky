@@ -27,13 +27,20 @@ cp .env.example .env   # 값을 채웁니다
 | 변수 | 용도 | 읽는 곳 | 비워두면 |
 |---|---|---|---|
 | `NAVER_MAP_CLIENT_ID` | 네이버 클라우드 플랫폼 Maps Client ID | `app.config.ts` → 네이티브 설정(**prebuild 시점**에 반영) | 앱은 빌드·실행되지만 네이버 지도 인증이 되지 않아 지도가 정상 표시되지 않을 수 있음 (SDK 동작이라 코드로는 확인 불가) |
-| `EXPO_PUBLIC_KAKAO_REST_API_KEY` | 카카오 REST API 키 | `src/screens/MapScreen.tsx` (JS에서 직접 호출) | 도보 경로 API를 호출하지 않고 **직선 추정 경로**(출발지 → 정북 방향 반환점 → 출발지)로 대체하며, 화면에 "직선 거리로 추정한 경로" 안내가 표시됨. API 요청이 실패해도 같은 방식으로 대체됨 |
+| `EXPO_PUBLIC_WALK_ROUTE_API_URL` | 도보 경로 중계 Lambda의 Function URL ([아래](#도보-경로-중계-서버-aws-lambda) 참고) | `src/screens/MapScreen.tsx` | 도보 경로 API를 호출하지 않고 **직선 추정 경로**(출발지 → 정북 방향 반환점 → 출발지)로 대체하며, 화면에 "직선 거리로 추정한 경로" 안내가 표시됨. API 요청이 실패해도 같은 방식으로 대체됨 |
 | `ADMOB_ANDROID_APP_ID` | AdMob Android 앱 ID | `app.config.ts` → 네이티브 설정(prebuild 시점) | 구글 공식 샘플 앱 ID로 대체 |
 | `EXPO_PUBLIC_ADMOB_BANNER_AD_UNIT_ID` | 배너 광고 단위 ID | `src/ads/adUnitIds.ts` | 구글 테스트 배너 ID. 개발 빌드(`__DEV__`)에서는 값이 있어도 항상 테스트 ID를 사용 |
 
 즉 **키가 하나도 없어도** 타입 검사·prebuild·빌드는 되고, 기능만 위 표처럼 줄어듭니다. 광고는 키가 없어도 테스트 광고로 동작합니다.
 
-> **보안 주의**: `EXPO_PUBLIC_` 변수는 앱 번들에 그대로 포함되므로 카카오 REST API 키는 앱을 받은 사람이 꺼내 볼 수 있습니다. Kakao Developers 콘솔에서 Android 패키지명(`com.walkytalky.app`) 등으로 사용을 제한하는 것을 권장합니다. 키를 서버에만 두려면 호출을 서버(또는 서버리스 함수)로 옮겨야 하며, 현재 버전에는 없습니다. 네이버 Client ID와 AdMob ID도 앱에 포함되는 식별자입니다.
+> **보안 참고**: `EXPO_PUBLIC_` 변수는 앱 번들에 그대로 포함됩니다. 그래서 카카오 REST API 키는 앱에 넣지 않고 Lambda에만 둡니다. Function URL은 앱에 포함되므로 누구나 호출할 수는 있습니다(키는 노출되지 않음). 네이버 Client ID와 AdMob ID도 앱에 포함되는 식별자입니다.
+
+### 도보 경로 중계 서버 (AWS Lambda)
+`server/kakao-walk-proxy/index.mjs`: 앱에서 `start_x, start_y, end_x, end_y`를 받아 카카오 도보 API를 대신 호출하고 응답을 그대로 돌려줍니다.
+- 런타임 Node.js 22, 핸들러 `index.handler`, 환경변수 `KAKAO_REST_API_KEY`
+- Function URL 인증 방식 `NONE` → 발급된 URL을 `.env`의 `EXPO_PUBLIC_WALK_ROUTE_API_URL`에 입력
+- 남용 대비로 예약 동시성(reserved concurrency)을 낮게 잡는 것을 권장
+- 테스트: `node --test server/kakao-walk-proxy/index.test.mjs`
 
 ### 키 발급
 - **네이버**: [Naver Cloud Platform](https://www.ncloud.com) 콘솔에서 Maps 애플리케이션을 등록하고 Android 패키지명 `com.walkytalky.app`을 등록 → Client ID
@@ -70,7 +77,8 @@ cd android && ./gradlew assembleRelease
 App.tsx                    입력 화면 ↔ 지도 화면 전환, 광고 SDK 초기화
 src/screens/HomeScreen.tsx 산책 시간(분) 입력
 src/screens/MapScreen.tsx  위치 권한 요청, 현재 위치, 경로 생성, 네이버 지도 렌더링
-src/lib/walkingRoute.ts    거리 계산, 카카오 도보 경로 호출, 실패/키 없음 시 직선 추정 경로
+src/lib/walkingRoute.ts    거리 계산, 도보 경로(중계 Lambda) 호출, 실패/주소 없음 시 직선 추정 경로
+server/kakao-walk-proxy/   카카오 도보 API 중계 Lambda (키 보관)
 src/ads/adUnitIds.ts       광고 단위 ID 결정 (개발 빌드는 항상 테스트 ID)
 src/ads/AdBanner.tsx       배너 광고 컴포넌트
 app.config.ts              Expo 설정 + 네이버 지도 / 위치 권한 / AdMob 플러그인 설정
@@ -79,8 +87,8 @@ app.config.ts              Expo 설정 + 네이버 지도 / 위치 권한 / AdMo
 
 ## 권한 / 개인정보
 - **위치 (앞에 있을 때만)**: 현재 위치를 기준으로 경로를 계산하기 위해 사용합니다. Android는 `ACCESS_FINE_LOCATION`을 선언합니다. 거부하면 "위치 권한이 필요해요" 안내가 표시되고 경로를 만들 수 없습니다.
-- **외부 전송**: 키가 설정돼 있으면 출발지와 반환점 좌표가 카카오 도보 길찾기 API로 전송됩니다. 지도는 네이버 지도 SDK가, 광고는 AdMob이 각자 처리합니다(광고는 비맞춤 광고만 요청: `requestNonPersonalizedAdsOnly`).
-- 개발자 서버는 없고, 앱이 위치를 저장하는 코드는 없습니다.
+- **외부 전송**: 중계 서버 주소가 설정돼 있으면 출발지와 반환점 좌표가 AWS Lambda를 거쳐 카카오 도보 길찾기 API로 전송됩니다(Lambda는 좌표를 저장하지 않음). 지도는 네이버 지도 SDK가, 광고는 AdMob이 각자 처리합니다(광고는 비맞춤 광고만 요청: `requestNonPersonalizedAdsOnly`).
+- 위치를 저장하는 코드는 앱에도 서버에도 없습니다.
 
 ## 상태 / 한계
 - 초기 개발 단계의 앱이며 Play 스토어에는 출시되지 않았습니다.
@@ -98,7 +106,7 @@ app.config.ts              Expo 설정 + 네이버 지도 / 위치 권한 / AdMo
 - [ ] AdMob 실제 앱 ID / 배너 ID를 `.env`에 입력 (테스트 ID로 출시 금지)
 - [ ] 개인정보처리방침 URL 준비 (위치, 광고 ID 사용 명시), 데이터 보안 양식, 콘텐츠 등급
 - [ ] 스토어 등록 정보(설명, 스크린샷, 아이콘), 필요한 경우 비공개 테스트
-- [ ] 카카오 REST API 키 사용 제한 설정
+- [ ] 도보 경로 중계 Lambda 배포, Function URL을 `.env`에 입력
 
 ## 라이선스
 저장소의 `LICENSE`는 MIT 라이선스 전문이며 저작권 표기가 Expo 템플릿(650 Industries)으로 되어 있습니다. 본인 저작권 표기로 바꿀지 확인하세요.

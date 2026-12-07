@@ -19,7 +19,7 @@ import {
   type RoundTripRoute,
 } from '../lib/walkingRoute';
 
-const KAKAO_REST_API_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
+const WALK_ROUTE_API_URL = process.env.EXPO_PUBLIC_WALK_ROUTE_API_URL;
 
 interface Props {
   minutes: number;
@@ -48,7 +48,7 @@ export default function MapScreen({ minutes, onBack }: Props) {
 
   useEffect(() => {
     if (!start) return;
-    generateRoundTripRoute(start, minutes, KAKAO_REST_API_KEY).then(setRoute);
+    generateRoundTripRoute(start, minutes, WALK_ROUTE_API_URL).then(setRoute);
   }, [start, minutes]);
 
   if (errorMessage) {
