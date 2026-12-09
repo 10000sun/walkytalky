@@ -1,4 +1,4 @@
-// 카카오 도보 길찾기 API 중계 Lambda (Node.js 22, Function URL로 호출).
+// 카카오 도보 길찾기 API 중계 Lambda (Node.js 24, Function URL로 호출).
 // 카카오 REST API 키를 앱이 아니라 Lambda 환경변수(KAKAO_REST_API_KEY)에만 둔다.
 const KAKAO_WALK_URL = 'https://dapi.kakao.com/v2/routing/walk';
 const COORD_PARAMS = ['start_x', 'start_y', 'end_x', 'end_y'];

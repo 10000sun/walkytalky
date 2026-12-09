@@ -37,7 +37,7 @@ cp .env.example .env   # 값을 채웁니다
 
 ### 도보 경로 중계 서버 (AWS Lambda)
 `server/kakao-walk-proxy/index.mjs`: 앱에서 `start_x, start_y, end_x, end_y`를 받아 카카오 도보 API를 대신 호출하고 응답을 그대로 돌려줍니다.
-- 런타임 Node.js 22, 핸들러 `index.handler`, 환경변수 `KAKAO_REST_API_KEY`
+- 런타임 Node.js 24, 핸들러 `index.handler`, 환경변수 `KAKAO_REST_API_KEY`
 - Function URL 인증 방식 `NONE` → 발급된 URL을 `.env`의 `EXPO_PUBLIC_WALK_ROUTE_API_URL`에 입력
 - 남용 대비로 예약 동시성(reserved concurrency)을 낮게 잡는 것을 권장
 - 테스트: `node --test server/kakao-walk-proxy/index.test.mjs`
